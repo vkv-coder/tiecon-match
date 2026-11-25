@@ -1,5 +1,21 @@
-// TIEcon Match — Admin Google Sheet Sync v7
+// TIEcon Match — Admin Google Sheet Sync v8
 // Startup (was Expert), Challenge (was Problem), Match-a-Thon
+//
+// v8 changes vs v7: reading/updating tie_experts, tie_industries and
+// tie_problems from this script now uses a separate SUPABASE_ADMIN_KEY
+// (the Supabase secret key, read from Script Properties — never stored
+// in this file) instead of the public SUPABASE_KEY below. The public key
+// was deliberately locked down on 2026-08-01 so a stranger on the
+// registration website can't read everyone's name/email, but that same
+// lockdown silently blocked this admin script too: pullExperts() and
+// pullIndustries() have been failing on every single run since, and
+// pushExpertApprovals()/pushIndustryApprovals()/pushProblemApprovals()
+// have been failing to actually update status in Supabase (the Sheet
+// cell still changes color and the applicant still gets an "approved"
+// email, but the database row never flips) — found 2026-11-25.
+// Before this will work: open Project Settings (gear icon) in the Apps
+// Script editor, add a Script Property named SUPABASE_ADMIN_KEY with
+// the Supabase secret key as its value.
 //
 // v7 changes vs v6: doPost() now also calls notifyAdminsOfSubmission(),
 // which instantly emails everyone in ADMIN_NOTIFY_EMAILS whenever a
@@ -27,6 +43,12 @@
 
 const SUPABASE_URL = 'https://wrzpgultvahxbrgooibn.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndyenBndWx0dmFoeGJyZ29vaWJuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1Mzc2MTcsImV4cCI6MjA5MzExMzYxN30.sZM4GQiwom34d7TjeK_Jc_n8KYoC8VhI48jfq71dwb8';
+// Secret key for admin-only reads/writes (supabaseGet/supabasePatch) -
+// bypasses the row/column locks that apply to the public SUPABASE_KEY
+// above. Never hardcode it here - set it as a Script Property instead
+// (Apps Script editor -> Project Settings -> Script Properties ->
+// SUPABASE_ADMIN_KEY) so it never ends up in this public GitHub repo.
+const SUPABASE_ADMIN_KEY = PropertiesService.getScriptProperties().getProperty('SUPABASE_ADMIN_KEY');
 const EDGE_FUNCTION_URL = 'https://wrzpgultvahxbrgooibn.supabase.co/functions/v1/generate-embedding';
 const SHEET_ID = '1abSLhdEOEfdvMZ7Yi--kVGKckL1dRcZlQpIXQOTTj6w';
 const EXPERTS_TAB = 'STARTUPS';
@@ -694,29 +716,32 @@ function supabaseGet(endpoint) {
     const response = UrlFetchApp.fetch(`${SUPABASE_URL}/rest/v1/${endpoint}`, {
       method: 'GET',
       headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'apikey': SUPABASE_ADMIN_KEY,
+        'Authorization': `Bearer ${SUPABASE_ADMIN_KEY}`,
         'Content-Type': 'application/json'
       },
       muteHttpExceptions: true
     });
-    return JSON.parse(response.getContentText());
+    const result = JSON.parse(response.getContentText());
+    if (result && result.code) { Logger.log('GET error: ' + JSON.stringify(result)); return null; }
+    return result;
   } catch(e) { Logger.log('GET error: ' + e); return null; }
 }
 
 function supabasePatch(table, id, data) {
   try {
-    UrlFetchApp.fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
+    const response = UrlFetchApp.fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, {
       method: 'PATCH',
       headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'apikey': SUPABASE_ADMIN_KEY,
+        'Authorization': `Bearer ${SUPABASE_ADMIN_KEY}`,
         'Content-Type': 'application/json',
         'Prefer': 'return=minimal'
       },
       payload: JSON.stringify(data),
       muteHttpExceptions: true
     });
+    if (response.getResponseCode() >= 400) { Logger.log('PATCH error: ' + response.getContentText()); }
   } catch(e) { Logger.log('PATCH error: ' + e); }
 }
 

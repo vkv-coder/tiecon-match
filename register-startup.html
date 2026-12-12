@@ -27,9 +27,9 @@
 <body>
 
 <div class="header" style="display:flex;align-items:center;gap:14px;">
-  <img src="TiE_Vadodara_safe_margin.png" alt="TiE Vadodara" style="height:52px;border-radius:6px;flex-shrink:0;"/>
+  <img src="TiE_Vadodara_safe_margin.png" alt="TiE Vadodara" style="height:31px;border-radius:6px;flex-shrink:0;"/>
   <div>
-    <div class="logo">Match-a-Thon Platform</div>
+    <div class="logo">Match-a-Thon</div>
     <div class="tagline">Connecting Industry Challenges with Startup Solutions</div>
   </div>
 </div>
@@ -49,27 +49,27 @@
       <input type="text" id="name" placeholder="Your full name">
     </div>
     <div class="form-group">
-      <label>Startup / Organisation Name</label>
+      <label>Startup / Organisation Name <span class="required">*</span></label>
       <input type="text" id="organisation" placeholder="Your startup or company name">
     </div>
     <div class="form-group">
-      <label>Designation</label>
+      <label>Designation <span class="required">*</span></label>
       <input type="text" id="designation" placeholder="e.g. Founder, CEO, Co-Founder">
     </div>
     <div class="form-group">
-      <label>Email <span class="required">*</span></label>
+      <label>Your Email <span class="required">*</span></label>
       <input type="email" id="email" placeholder="your@email.com">
     </div>
     <div class="form-group">
-      <label>Phone <span class="required">*</span></label>
-      <input type="tel" id="phone" placeholder="10-digit mobile number">
+      <label>WhatsApp Number <span class="required">*</span></label>
+      <input type="tel" id="whatsapp" placeholder="10-digit WhatsApp number">
     </div>
     <div class="form-group">
-      <label>City</label>
+      <label>City <span class="required">*</span></label>
       <input type="text" id="city" placeholder="Your city">
     </div>
     <div class="form-group">
-      <label>State</label>
+      <label>State <span class="required">*</span></label>
       <select id="state">
         <option value="">-- Select State --</option>
         <option>Andhra Pradesh</option><option>Assam</option>
@@ -88,12 +88,12 @@
       </select>
     </div>
     <div class="form-group">
-      <label>LinkedIn / Website</label>
-      <input type="url" id="linkedinUrl" placeholder="https://linkedin.com/in/... or company site">
+      <label>Website <span class="required">*</span></label>
+      <input type="url" id="website" placeholder="https://yourcompany.com">
     </div>
     <div class="form-group">
-      <label>WhatsApp Number</label>
-      <input type="tel" id="whatsapp" placeholder="10-digit WhatsApp number (if different from phone)">
+      <label>LinkedIn <span class="required">*</span></label>
+      <input type="url" id="linkedinUrl" placeholder="https://linkedin.com/in/...">
     </div>
     <div class="form-group">
       <label>Startup Stage</label>
@@ -119,16 +119,16 @@
       <textarea id="description" placeholder="Tell us about your startup, past work, technologies you use, and types of challenges you have solved..."></textarea>
     </div>
     <div class="form-group">
-      <label>Suggest a New Challenge Domain (optional)</label>
+      <label>Suggest a New Challenge Domain</label>
       <input type="text" id="suggestedDomain" placeholder="If your area is not listed above, suggest here">
     </div>
     <div class="form-group">
-      <label>Pitch Deck Link (optional)</label>
+      <label>Pitch Deck Link</label>
       <p style="font-size:13px;color:#888;margin-bottom:8px;">Paste a Google Drive / Dropbox / public link to your deck — no file upload needed</p>
       <input type="url" id="pitchDeckUrl" placeholder="https://drive.google.com/...">
     </div>
     <div class="form-group">
-      <label>Which of these apply to you? (optional)</label>
+      <label>Which of these apply to you?</label>
       <div class="tag-grid">
         <label class="tag-item"><input type="checkbox" id="isStudentLed">Student-Led Startup</label>
         <label class="tag-item"><input type="checkbox" id="isWomenLed">Women-Led Startup</label>
@@ -199,11 +199,19 @@
 
   async function submitStartup() {
     const name = document.getElementById('name').value.trim();
+    const organisation = document.getElementById('organisation').value.trim();
+    const designation = document.getElementById('designation').value.trim();
     const email = document.getElementById('email').value.trim();
-    const phone = document.getElementById('phone').value.trim();
+    const whatsapp = document.getElementById('whatsapp').value.trim();
+    const city = document.getElementById('city').value.trim();
+    const state = document.getElementById('state').value;
+    const website = document.getElementById('website').value.trim();
+    const linkedinUrl = document.getElementById('linkedinUrl').value.trim();
     const description = document.getElementById('description').value.trim();
 
-    if (!name || !email || !phone || !description) { showError('Please fill all required fields.'); return; }
+    if (!name || !organisation || !designation || !email || !whatsapp || !city || !state || !website || !linkedinUrl || !description) {
+      showError('Please fill all required fields.'); return;
+    }
     if (selectedIndustries.size === 0) { showError('Please select at least one industry.'); return; }
     if (selectedDomains.size === 0) { showError('Please select at least one challenge domain.'); return; }
 
@@ -211,20 +219,18 @@
     btn.textContent = 'Submitting...'; btn.disabled = true;
 
     const { data: expert, error: expertError } = await db.from('tie_experts').insert([{
-      name, organisation: document.getElementById('organisation').value.trim(),
-      designation: document.getElementById('designation').value.trim(),
-      email, phone, city: document.getElementById('city').value.trim(),
-      state: document.getElementById('state').value,
+      name, organisation, designation,
+      email, phone: whatsapp, whatsapp, city, state,
       description, suggested_domain: document.getElementById('suggestedDomain').value.trim(),
-      linkedin_url: document.getElementById('linkedinUrl').value.trim(),
-      whatsapp: document.getElementById('whatsapp').value.trim(),
+      linkedin_url: linkedinUrl,
+      website_url: website,
       stage: document.getElementById('stage').value,
       pitch_deck_url: document.getElementById('pitchDeckUrl').value.trim(),
       is_student_led: document.getElementById('isStudentLed').checked,
       is_women_led: document.getElementById('isWomenLed').checked,
       is_service_provider: document.getElementById('isServiceProvider').checked,
       status: 'pending'
-    }]).select('id').single();
+    }]).select('id, reg_id').single();
 
     if (expertError) {
       showError(expertError.message.includes('unique') ? 'This email is already registered.' : 'Submission failed. Please try again.');
@@ -239,16 +245,16 @@
       await fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, type: 'expert' }) });
     } catch(e) { console.log('Email send error:', e); }
 
-    showReceipt(expert.id, 'Startup Registration Record', {
+    showReceipt(expert.reg_id, 'Startup Registration Record', {
       'Full Name': name,
-      'Startup / Organisation': document.getElementById('organisation').value.trim(),
-      'Designation': document.getElementById('designation').value.trim(),
-      'Email': email,
-      'Phone': phone,
-      'City': document.getElementById('city').value.trim(),
-      'State': document.getElementById('state').value,
-      'LinkedIn / Website': document.getElementById('linkedinUrl').value.trim(),
-      'WhatsApp': document.getElementById('whatsapp').value.trim(),
+      'Startup / Organisation': organisation,
+      'Designation': designation,
+      'Your Email': email,
+      'WhatsApp': whatsapp,
+      'City': city,
+      'State': state,
+      'Website': website,
+      'LinkedIn': linkedinUrl,
       'Startup Stage': document.getElementById('stage').value,
       'Industries You Serve': [...selectedIndustries].map(id => industryNameMap[id]).filter(Boolean).join(', '),
       'Challenge Areas You Can Solve': [...selectedDomains].map(id => domainNameMap[id]).filter(Boolean).join(', '),

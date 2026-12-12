@@ -150,11 +150,13 @@ function pullExperts() {
       'Status': 'PENDING',
       'Admin Notes': '',
       'Supabase ID': expert.id,
-      'LinkedIn/Website': expert.linkedin_url || '',
+      'LinkedIn': expert.linkedin_url || '',
+      'Website': expert.website_url || '',
       'WhatsApp': expert.whatsapp || '',
       'Stage': expert.stage || '',
       'Pitch Deck Link': expert.pitch_deck_url || '',
-      'Special Category': specialCategories.join(', ')
+      'Special Category': specialCategories.join(', '),
+      'Registration ID': expert.reg_id || ''
     });
 
     sheet.appendRow(rowData);
@@ -179,13 +181,17 @@ function pullIndustries() {
   const industryMap = {};
   if (allIndustries) allIndustries.forEach(i => { industryMap[i.id] = i.name; });
 
+  const allSubcategories = supabaseGet('tie_industry_subcategories?select=id,name');
+  const subcategoryMap = {};
+  if (allSubcategories) allSubcategories.forEach(s => { subcategoryMap[s.id] = s.name; });
+
   const industries = supabaseGet('tie_industries?select=*&status=eq.pending&order=created_at.desc');
   if (!industries || !industries.length) { Logger.log('No new industries'); return; }
 
   industries.forEach(ind => {
     if (existingIds.includes(ind.id)) return;
     const industryTypeName = industryMap[ind.industry_type_id] || '';
-    const secondaryIndustryTypeName = ind.secondary_industry_type_id ? (industryMap[ind.secondary_industry_type_id] || '') : '';
+    const secondaryIndustryTypeName = ind.secondary_industry_type_id ? (subcategoryMap[ind.secondary_industry_type_id] || '') : '';
 
     const rowData = buildRow(headers, {
       'Registered On': formatDate(ind.created_at),
@@ -200,11 +206,11 @@ function pullIndustries() {
       'Status': 'PENDING',
       'Admin Notes': '',
       'Supabase ID': ind.id,
-      'LinkedIn/Website': ind.linkedin_url || '',
+      'LinkedIn': ind.linkedin_url || '',
+      'Website': ind.website_url || '',
       'WhatsApp': ind.whatsapp || '',
-      'Timeline': ind.timeline || '',
-      'Budget Range': ind.budget_range || '',
-      'Secondary Industry Type': secondaryIndustryTypeName
+      'Secondary Industry Type': secondaryIndustryTypeName,
+      'Registration ID': ind.reg_id || ''
     });
 
     sheet.appendRow(rowData);
@@ -227,9 +233,9 @@ function pullProblems() {
     sheet = ss.insertSheet(PROBLEMS_TAB);
     sheet.appendRow([
       'Submitted On','Industry Name','Organisation','Phone','Email',
-      'Challenge Description','Expected Outcome','Status','Admin Notes','Supabase ID'
+      'Challenge Description','Expected Outcome','Timeline','Budget Range','Status','Admin Notes','Supabase ID'
     ]);
-    sheet.getRange(1, 1, 1, 10).setBackground('#0a2540').setFontColor('white').setFontWeight('bold');
+    sheet.getRange(1, 1, 1, 12).setBackground('#0a2540').setFontColor('white').setFontWeight('bold');
   }
 
   const headers = getHeaders(sheet);
@@ -255,6 +261,8 @@ function pullProblems() {
       'Email': ind.email || '',
       'Challenge Description': prob.description || '',
       'Expected Outcome': prob.expected_outcome || '',
+      'Timeline': prob.timeline || '',
+      'Budget Range': prob.budget_range || '',
       'Status': 'PENDING',
       'Admin Notes': '',
       'Supabase ID': prob.id
@@ -637,7 +645,7 @@ function sendEmail(email, name, type, decision, notes) {
     subject = `✅ Your TIEcon Match-a-Thon registration is approved!`;
     body = `Dear ${name},\n\nGreat news! Your registration as a ${typeLabel} on ${platformName} has been approved.\n\n`
       + (type === 'industry'
-          ? `You can now submit your challenge at:\nhttps://vkv-coder.github.io/tiecon-match/submit-challenge.html\n\n`
+          ? `You can now submit your challenge at:\nhttps://vkv-coder.github.io/tiecon-match/submit-challenge.html?email=${encodeURIComponent(email)}\n\n`
           : '')
       + `Our team will be in touch with you shortly.\n\n`
       + (notes ? `Note from our team: ${notes}\n\n` : '')
